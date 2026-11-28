@@ -34,6 +34,7 @@ function friendlyAssetError(error: { code?: string; message: string }) {
   if (error.message.includes("return the vehicle")) return "Return the vehicle before changing its status or location.";
   if (error.message.includes("return the equipment")) return "Return the equipment before editing its registry details.";
   if (error.message.includes("assigned or in-use")) return "Return the asset before archiving it.";
+  if (error.message.includes("approved or checked-out")) return "Cancel or complete the active request before archiving this asset.";
   return "The asset registry change could not be saved.";
 }
 
@@ -88,7 +89,7 @@ export async function saveAssetAction(_: AssetActionState, form: FormData): Prom
 export async function archiveAssetAction(_: AssetActionState, form: FormData): Promise<AssetActionState> {
   try { await requireManager(); } catch { return failure("You do not have permission to archive assets."); }
   const id = value(form, "id"); const reason = value(form, "reason").trim(); const kind = value(form, "assetKind") as AssetKind;
-  if (!uuidSchema.safeParse(id).success || reason.length < 3 || reason.length > 2000 || !["equipment", "vehicle"].includes(kind)) return failure("Select a valid asset and enter a reason between 3 and 2,000 characters.");
+  if (!uuidSchema.safeParse(id).success || reason.length < 3 || reason.length > 500 || !["equipment", "vehicle"].includes(kind)) return failure("Select a valid asset and enter a reason between 3 and 500 characters.");
   const supabase = await createClient();
   const { error } = await supabase.rpc("archive_asset", { p_id: id, p_reason: reason });
   if (error) return failure(friendlyAssetError(error));

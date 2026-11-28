@@ -65,7 +65,7 @@ export async function searchAssignableTrucks(search: string): Promise<{ options:
   if (!parsed.success) return { options: [], message: "Use a shorter truck name or code." };
   const term = parsed.data.normalize("NFKC").replace(/[^\p{L}\p{N} -]/gu, "");
   const client = await createClient();
-  let query = client.from("assets").select("id,code,name").eq("asset_kind", "vehicle").is("archived_at", null).neq("status", "retired").order("code").order("id").limit(50);
+  let query = client.from("assets").select("id,code,name").eq("asset_kind", "vehicle").is("archived_at", null).in("status", ["available", "assigned", "in_use"]).order("code").order("id").limit(50);
   if (term) query = query.or(`code.ilike.%${term}%,name.ilike.%${term}%`);
   const { data, error } = await query;
   if (error) return { options: [], message: "Could not load trucks. Try the search again." };

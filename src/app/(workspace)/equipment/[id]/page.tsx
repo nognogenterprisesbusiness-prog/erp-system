@@ -1,7 +1,7 @@
 import { pageNumber } from "@/lib/data/pagination";
 import { AssetDetail } from "@/components/assets/asset-detail";
 import { AssetExpenseHistory } from "@/components/assets/asset-expense-history";
-import { requireUser } from "@/lib/auth";
+import { requireOperationalViewer } from "@/lib/auth";
 import { getAsset, getEquipmentUsage } from "@/lib/data/assets";
 
 export default async function EquipmentDetailPage({ params, searchParams, editOnly = false }: {
@@ -11,7 +11,7 @@ export default async function EquipmentDetailPage({ params, searchParams, editOn
 }) {
   const { id } = await params;
   const filters = await searchParams;
-  const user = await requireUser();
+  const user = await requireOperationalViewer();
   const [data, usage] = await Promise.all([
     getAsset(id, "equipment", pageNumber(filters.eventPage)),
     user.canViewLaborRates ? getEquipmentUsage(id, pageNumber(filters.usagePage)) : undefined,

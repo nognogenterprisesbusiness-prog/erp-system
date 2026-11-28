@@ -77,24 +77,21 @@ await fixture(async ({ sql, as, users, result, scalar }) => {
     for (const role of ["finance", "engineer", "foreman", "warehouse_staff"]) await assert.rejects(as(role, save()), /not authorized/);
     const vehicle = result(await as("admin", save()));
     const details = await json("admin", `select row_to_json(v) from (
-      select a.code,a.category_id,a.brand,a.model,a.acquisition_date,v.vehicle_type,v.manufacture_year
+      select a.code,a.category_id,a.brand,a.model,a.acquisition_date,v.vehicle_type
       from public.assets a join public.vehicle_details v on v.asset_id=a.id where a.id='${vehicle}'
     ) v`);
     assert.match(details.code, /^VEH-\d{4,}$/);
     assert.equal(details.vehicle_type, "6-wheel concrete mixer");
-    for (const field of ["category_id", "brand", "model", "acquisition_date", "manufacture_year"]) assert.equal(details[field], null);
+    for (const field of ["category_id", "brand", "model", "acquisition_date"]) assert.equal(details[field], null);
     await assert.rejects(as("admin", save()), /duplicate key/);
     await assert.rejects(as("admin", save("null", "Invalid truck", "", "SIM 9877")), /invalid vehicle/);
     await assert.rejects(as("admin", save("null", "Invalid truck", "Van", "SIM 9877", "assigned")), /invalid vehicle/);
     await assert.rejects(as("admin", save("null", "Invalid truck", "Van", "SIM 9877", "available", "null")), /location is unavailable/);
     assert.equal(await value(`select to_regprocedure('public.save_asset_category(uuid,public.asset_kind,text,text)') is null`), "t");
     await sql(`begin; select set_config('request.jwt.claim.sub','${users.admin}',true);
-      update public.assets set brand='Legacy brand',model='Legacy model',acquisition_date=current_date where id='${vehicle}';
-      update public.vehicle_details set manufacture_year=2024,current_mileage=12000 where asset_id='${vehicle}'; commit;`);
+      update public.assets set brand='Legacy brand',model='Legacy model',acquisition_date=current_date where id='${vehicle}'; commit;`);
     await as("admin", save(`'${vehicle}'`, "Updated delivery van", "Pickup / service van"));
     assert.equal(await value(`select brand from public.assets where id='${vehicle}'`), "Legacy brand");
-    assert.equal(await value(`select manufacture_year from public.vehicle_details where asset_id='${vehicle}'`), "2024");
-    assert.equal(await value(`select current_mileage from public.vehicle_details where asset_id='${vehicle}'`), "12000.00");
     const loan = result(await as("engineer", `select public.submit_equipment_request('${vehicle}','${project}','${site}',current_date,current_date+7,'Transport project materials')`));
     await as("admin", `select public.decide_equipment_request('${loan}',true,null); select public.checkout_equipment_request('${loan}')`);
     await assert.rejects(as("admin", save(`'${vehicle}'`)), /return the vehicle/);
@@ -476,7 +473,7 @@ await fixture(async ({ sql, as, users, result, scalar }) => {
         insert into public.assets(code,name,asset_kind,category_id,brand,model,acquisition_date,ownership_type,status,current_location_id,created_by,updated_by)
         select 'PAGED-V-'||lpad(n::text,4,'0'),'Test fleet vehicle '||n,'vehicle','80000000-0000-0000-0000-000000000003','Test Brand','Test Model',current_date,'company_owned','available',
         (select id from public.asset_locations where inventory_location_id='${source}'),'${users.admin}','${users.admin}' from generate_series(1,505) n returning id,code
-      ) insert into public.vehicle_details(asset_id,vehicle_type,plate_number,manufacture_year,current_mileage) select id,'Truck',code,2026,0 from inserted;
+      ) insert into public.vehicle_details(asset_id,vehicle_type,plate_number) select id,'Truck',code from inserted;
       commit;`);
     const choices = await json("warehouse_staff", "select json_agg(row_to_json(v)) from public.get_delivery_vehicle_choices('',500,20) v");
     assert(choices.length > 0); assert(choices[0].total_count > 500);

@@ -25,12 +25,15 @@ export default async function MaterialRequestDetailPage({ params, searchParams }
   const { request, project, site, warehouse, lines, events, fulfillmentEvents, reservationEvents, varianceEvents, correctionEvents, dispatches } = data;
   const { data: capabilities, error: capabilityError } = await (await createClient()).rpc("get_project_site_capabilities", { p_project_id: request.project_id, p_site_id: request.project_site_id });
   if (capabilityError) throw new Error("Unable to verify site access.");
-  const canDecide = request.status === "submitted" && Boolean(capabilities?.[0]?.can_review) && (user.canManage || request.requested_by !== user.userId);
+  const isRequester = request.requested_by === user.userId;
+  const canDecide = request.status === "submitted" && Boolean(capabilities?.[0]?.can_review) && (user.canManage || !isRequester);
   const warehouseChoices = request.status === "submitted" && user.canOperateInventory && !canDecide
     ? await (await createClient()).rpc("get_request_warehouse_choices", { p_id: id, p_kind: "request" }) : { data: [], error: null };
   if (warehouseChoices.error) throw new Error("Unable to load source warehouses.");
-  const canCancel = (request.status === "submitted" || request.status === "approved" || request.status === "partially_approved")
-    && dispatches.length === 0 && (user.canManage || request.requested_by === user.userId);
+  const canCancel = dispatches.length === 0 && (
+    (request.status === "submitted" && isRequester && !canDecide) ||
+    ((request.status === "approved" || request.status === "partially_approved") && (user.canManage || isRequester))
+  );
   const canRelease = data.allocations.some((allocation) => allocation.can_dispatch && allocation.remaining_quantity > 0);
   const canCloseRemainder = (request.status === "approved" || request.status === "partially_approved") && canRelease && data.allocations.filter((a) => a.remaining_quantity > 0).every((a) => a.can_dispatch)
     && dispatches.length > 0 && lines.some((line) => line.reservedQuantity > 0);

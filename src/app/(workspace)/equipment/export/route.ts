@@ -1,18 +1,19 @@
-import { assetStatuses } from "@nognog/domain";
+import { assetStatuses, uuidSchema } from "@nognog/domain";
 
-import { requireUser } from "@/lib/auth";
+import { requireOperationalViewer } from "@/lib/auth";
 import { getAssets } from "@/lib/data/assets";
 import { streamCsvAttachment } from "@/lib/export/csv";
 
 export async function GET(request: Request): Promise<Response> {
-  await requireUser();
+  await requireOperationalViewer();
   const params = new URL(request.url).searchParams;
   const requestedStatus = params.get("status");
   const status: typeof assetStatuses[number] | "all" = requestedStatus && assetStatuses.some((item) => item === requestedStatus) ? requestedStatus as typeof assetStatuses[number] : "all";
+  const parsedLocation = uuidSchema.safeParse(params.get("location"));
   const filters = {
     kind: "equipment" as const,
     query: params.get("q") ?? "",
-    locationId: params.get("location") ?? "",
+    locationId: parsedLocation.success ? parsedLocation.data : "",
     status,
     includeArchived: status === "retired",
   };

@@ -543,12 +543,13 @@ export async function readMobileResource(
       let query = c
         .from("equipment_requests")
         .select(
-          "id,project_id,project_site_id,asset_id,asset_code,asset_name,status,needed_on,expected_return_on,purpose,requested_by",
+          "id,project_id,project_site_id,asset_id,asset_code,asset_name,asset_kind,status,needed_on,expected_return_on,purpose,requested_by",
           { count: "exact" },
         )
         .order("created_at", { ascending: false })
         .order("id");
       if (q.projectId) query = query.eq("project_id", q.projectId);
+      if (q.assetKind) query = query.eq("asset_kind", q.assetKind);
       if (search) query = query.ilike("asset_name", `%${search}%`);
       const r = await query.range(offset, offset + size - 1);
       if (r.error) databaseError(r.error);

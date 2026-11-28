@@ -3,7 +3,7 @@ import { AssetExpenseHistory } from "@/components/assets/asset-expense-history";
 import { VehicleFuelHistory } from "@/components/assets/vehicle-fuel-history";
 import { pageNumber } from "@/lib/data/pagination";
 import { AssetDetail } from "@/components/assets/asset-detail";
-import { requireUser } from "@/lib/auth";
+import { requireOperationalViewer } from "@/lib/auth";
 import { getAsset, getEquipmentUsage, getVehicleFuelReceipts } from "@/lib/data/assets";
 
 export default async function VehicleDetailPage({ params, searchParams, editOnly = false }: {
@@ -13,7 +13,7 @@ export default async function VehicleDetailPage({ params, searchParams, editOnly
 }) {
   const { id } = await params;
   const filters = await searchParams;
-  const user = await requireUser();
+  const user = await requireOperationalViewer();
   const [data, usage, fuel] = await Promise.all([
     getAsset(id, "vehicle", pageNumber(filters.eventPage)),
     user.canViewLaborRates ? getEquipmentUsage(id, pageNumber(filters.usagePage)) : undefined,

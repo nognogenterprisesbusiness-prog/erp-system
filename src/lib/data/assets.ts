@@ -83,7 +83,14 @@ export async function getAssets(params: { id?: string; kind: AssetKind; query?: 
   if (params.locationId) request = request.eq("current_location_id", params.locationId);
   if (params.status && params.status !== "all") request = request.eq("status", params.status);
   const search = safeSearchTerm(params.query);
-  if (search) request = request.or(`name.ilike.%${search}%,code.ilike.%${search}%,brand.ilike.%${search}%,model.ilike.%${search}%`);
+  if (search) {
+    const detailSearch = params.kind === "equipment"
+      ? await supabase.from("equipment_details").select("asset_id").or(`equipment_type.ilike.%${search}%,serial_number.ilike.%${search}%,sku.ilike.%${search}%`).limit(200)
+      : await supabase.from("vehicle_details").select("asset_id").or(`vehicle_type.ilike.%${search}%,plate_number.ilike.%${search}%`).limit(200);
+    const matchedIds = (detailSearch.data ?? []).map((row) => row.asset_id);
+    const idClause = matchedIds.length ? `,id.in.(${matchedIds.join(",")})` : "";
+    request = request.or(`name.ilike.%${search}%,code.ilike.%${search}%,brand.ilike.%${search}%,model.ilike.%${search}%${idClause}`);
+  }
   const { data: assets, error } = await request;
   if (error) throw new Error(`Unable to load ${params.kind} records.`);
   const ids = (assets ?? []).map((item) => item.id);
@@ -92,7 +99,7 @@ export async function getAssets(params: { id?: string; kind: AssetKind; query?: 
     ids.length
       ? params.kind === "equipment"
         ? supabase.from("equipment_details").select("asset_id,equipment_type,serial_number,acquisition_cost,sku").in("asset_id", ids)
-        : supabase.from("vehicle_details").select("asset_id,vehicle_type,plate_number,manufacture_year,current_mileage").in("asset_id", ids)
+        : supabase.from("vehicle_details").select("asset_id,vehicle_type,plate_number").in("asset_id", ids)
       : Promise.resolve({ data: [], error: null }),
   ]);
   if (detailResult.error) throw new Error(`Unable to load ${params.kind} details.`);
