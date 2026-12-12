@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { canAssignInitialRole, canManageAccount, invitableRoles, roleLabels, userRoleLabel, workspaceHomeHref, workforceAccess } from "./access";
+import { canAssignInitialRole, canManageAccount, invitableRoles, isWarehouseOnly, roleLabels, userRoleLabel, workspaceHomeHref, workforceAccess } from "./access";
 
 test("the approved account roles include the separate HR role and mobile-only Driver", () => {
   assert.deepEqual(Object.keys(roleLabels), ["admin", "engineer", "foreman", "warehouse_staff", "finance", "driver", "hr"]);
@@ -46,8 +46,16 @@ test("HR workforce capabilities are separate from finance and warehouse duties",
   }
 });
 
+test("warehouse-only navigation hides unrelated sections only for dedicated warehouse accounts", () => {
+  assert.equal(isWarehouseOnly(["warehouse_staff"]), true);
+  assert.equal(isWarehouseOnly(["warehouse_staff", "driver"]), true);
+  for (const roles of [["admin"], ["engineer"], ["foreman"], ["finance"], ["hr"], ["driver"], ["warehouse_staff", "admin"], ["warehouse_staff", "finance"], ["warehouse_staff", "engineer"]] as const) {
+    assert.equal(isWarehouseOnly(roles), false);
+  }
+});
+
 test("role labels show all assigned roles in a stable order without duplicates", () => {
   assert.equal(userRoleLabel(["finance", "admin", "finance"]), "Admin, Finance");
-  assert.equal(userRoleLabel(["warehouse_staff"]), "Warehouse staff");
+  assert.equal(userRoleLabel(["warehouse_staff"]), "Warehouse staff (Bodegera)");
   assert.equal(userRoleLabel([]), "Team member");
 });

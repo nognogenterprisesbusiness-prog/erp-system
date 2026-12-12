@@ -1,4 +1,5 @@
 import type { AppRole } from "@/types/database";
+import { roleLabels } from "@/lib/users/access";
 
 export type ManualFigure = {
   src: string; width: number; height: number; alt: string;
@@ -241,7 +242,7 @@ export const manualGuides: readonly ManualGuide[] = [
   },
   {
     id: "mobile", title: "Mobile: assigned site work and updates", description: "Use the companion app for Engineer and Foreman work.", href: "/projects", roles: ["engineer", "foreman"],
-    before: "Use the configured production app, your own active account and an internet connection. Admin, Finance and Warehouse staff use the web application.",
+    before: "Use the configured production app, your own active account and an internet connection. Admin, HR and Finance use the web application; Engineer, Foreman and Warehouse staff (Bodegera) can use both web and mobile.",
     steps: [
       { title: "Open the assigned project and site", detail: "Select a project and then an allowed site. Check the selected site before viewing inventory, requesting materials or recording work. Different sites have different balances." },
       { title: "Complete your role's work", detail: "Engineer and Foreman use permitted requests, site delivery checking, material use and reports. Foreman records attendance and permitted equipment evidence; Engineer performs independent reviews and hardware-store purchase submissions." },
@@ -255,9 +256,9 @@ export const manualGuides: readonly ManualGuide[] = [
   {
     id: "roles", title: "Roles and access", description: "Know who requests, approves, receives, records and pays.", href: "/dashboard", roles: webStaff,
     before: "Your account role and active site or warehouse assignments work together. The manual shows the tasks relevant to your account.",
-    steps: webStaff.map((role) => ({ title: ({ admin: "Admin", finance: "Finance", engineer: "Engineer", foreman: "Foreman", warehouse_staff: "Warehouse staff", driver: "Driver", hr: "HR" } satisfies Record<AppRole, string>)[role], detail: [roleResponsibilities[role].summary, ...roleResponsibilities[role].tasks, roleResponsibilities[role].boundary].join(" ") })),
+    steps: webStaff.map((role) => ({ title: roleLabels[role], detail: [roleResponsibilities[role].summary, ...roleResponsibilities[role].tasks, roleResponsibilities[role].boundary].join(" ") })),
     result: "You know which colleague handles the next stage without sharing accounts or bypassing approval.",
-    tips: ["If the expected button is missing, check your role, assignment and the record's status with Admin.", "HR works in the web ERP. The mobile companion supports Engineer, Foreman, Warehouse staff and Driver workspaces."],
+    tips: ["If the expected button is missing, check your role, assignment and the record's status with Admin.", "HR works in the web ERP. The mobile companion supports Engineer, Foreman, Warehouse staff (Bodegera) and Driver workspaces."],
   },
   {
     id: "warehouses", title: "Warehouses and stock locations", description: "Know where stock is stored and where it must be delivered.", href: "/warehouses", roles: everyone,

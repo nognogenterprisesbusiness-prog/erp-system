@@ -14,8 +14,8 @@ export const trainingRoles: readonly TrainingRole[] = [
   { id: "hr", label: "HR", who: "You keep employee records, attendance and payroll drafts up to date.", uses: "Web", lessons: ["overview", "getting-started", "hr"] },
   { id: "engineer", label: "Engineer", who: "You approve material requests, buy at the hardware store and review daily reports.", uses: "Web and phone", lessons: ["overview", "getting-started", "engineer-web", "requests", "engineer-mobile"] },
   { id: "foreman", label: "Foreman", who: "You ask for materials, receive deliveries and report the work on site every day.", uses: "Web and phone", lessons: ["overview", "getting-started", "foreman-web", "requests", "foreman-mobile"] },
-  { id: "warehouse", label: "Warehouse staff", who: "You release approved stock, receive supplier deliveries and keep the stock right.", uses: "Web and phone", lessons: ["overview", "getting-started", "warehouse-web", "inventory-equipment-vehicles", "warehouse-mobile"] },
-  { id: "finance", label: "Finance", who: "You pay suppliers, approve receipts, bill clients and record payroll payments.", uses: "Web", lessons: ["overview", "getting-started", "finance", "requests"] },
+  { id: "warehouse", label: "Warehouse staff (Bodegera)", who: "You release approved stock, receive supplier deliveries and keep the stock right.", uses: "Web and phone", lessons: ["overview", "getting-started", "warehouse-web", "inventory-equipment-vehicles", "warehouse-mobile"] },
+  { id: "finance", label: "Finance", who: "You pay suppliers, approve receipts, bill clients and record payroll payments.", uses: "Web", lessons: ["overview", "getting-started", "finance"] },
   { id: "driver", label: "Driver", who: "You record fuel, repairs and other expenses for your truck on the phone.", uses: "Phone", lessons: ["overview", "driver-mobile"] },
 ];
 

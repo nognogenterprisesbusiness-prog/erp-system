@@ -6,7 +6,7 @@ export const roleLabels: Record<AppRole, string> = {
   admin: "Admin",
   engineer: "Engineer",
   foreman: "Foreman",
-  warehouse_staff: "Warehouse staff",
+  warehouse_staff: "Warehouse staff (Bodegera)",
   finance: "Finance",
   driver: "Driver",
   hr: "HR",
@@ -24,6 +24,10 @@ export function workforceAccess(roles: readonly AppRole[]) {
     canViewPayroll: roles.some(role => role === "admin" || role === "finance" || role === "hr"),
     workforceOnly: roles.includes("hr") && !roles.some(role => role !== "hr" && role !== "driver"),
   };
+}
+
+export function isWarehouseOnly(roles: readonly AppRole[]) {
+  return roles.includes("warehouse_staff") && !roles.some(role => role !== "warehouse_staff" && role !== "driver");
 }
 
 export function userRoleLabel(roles: readonly AppRole[]) {

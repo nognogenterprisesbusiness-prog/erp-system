@@ -37,11 +37,12 @@ const navItems = [
   { href: "/audit-logs", label: "Audit history", icon: Audit01Icon, manager: true, group: "Administration" },
 ] as const;
 
-export function WorkspaceShell({ children, userId, name, avatar, roleLabel, homeHref, canViewProcurement, canViewFinance, canViewPayroll, workforceOnly, canViewDailyReports, canViewRequests, canDispatchRequests, canManage, canSubmitSitePurchases }: { children: React.ReactNode; userId: string; name: string; avatar?: string; roleLabel: string; homeHref: string; canViewProcurement: boolean; canViewFinance: boolean; canViewPayroll: boolean; workforceOnly: boolean; canViewDailyReports: boolean; canViewRequests: boolean; canDispatchRequests: boolean; canManage: boolean; canSubmitSitePurchases: boolean }) {
+export function WorkspaceShell({ children, userId, name, avatar, roleLabel, homeHref, canViewProcurement, canViewFinance, canViewPayroll, workforceOnly, warehouseOnly = false, canViewDailyReports, canViewRequests, canDispatchRequests, canManage, canSubmitSitePurchases }: { children: React.ReactNode; userId: string; name: string; avatar?: string; roleLabel: string; homeHref: string; canViewProcurement: boolean; canViewFinance: boolean; canViewPayroll: boolean; workforceOnly: boolean; warehouseOnly?: boolean; canViewDailyReports: boolean; canViewRequests: boolean; canDispatchRequests: boolean; canManage: boolean; canSubmitSitePurchases: boolean }) {
   const pathname = usePathname();
   const visibleHrefs = new Set<string>();
   const items = navItems.filter((item) => {
     if (workforceOnly && !["/dashboard", "/employees", "/attendance", "/payroll"].includes(item.href)) return false;
+    if (warehouseOnly && ["/projects", "/employees"].includes(item.href)) return false;
     if (item.href === "/dashboard" && homeHref !== "/dashboard") return false;
     if ("quickReceiving" in item) return canDispatchRequests && !canManage;
     if ("quickSitePurchase" in item) return canSubmitSitePurchases && !canManage;
