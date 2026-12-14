@@ -71,6 +71,10 @@ export type NotificationTypeRow = { code: NotificationTypeCode; label: string; i
 export type NotificationOutboxRow = { id: string; event_key: string; type_code: NotificationTypeCode; title: string; message: string; entity_type: string; entity_id: string | null; project_id: string | null; warehouse_id: string | null; priority: NotificationPriority; recipient_roles: AppRole[]; recipient_user_ids: string[]; expires_at: string | null; status: NotificationOutboxStatus; attempts: number; next_attempt_at: string; last_error: string | null; created_at: string; processed_at: string | null };
 export type NotificationRow = { id: string; event_id: string; recipient_id: string; type_code: NotificationTypeCode; title: string; message: string; entity_type: string; entity_id: string | null; project_id: string | null; warehouse_id: string | null; priority: NotificationPriority; read_at: string | null; created_at: string; expires_at: string | null };
 export type NotificationReadEventRow = { id: string; notification_id: string; recipient_id: string; read_at: string };
+export type AiChatSessionRow = { id: string; user_id: string; title: string; created_at: string; updated_at: string };
+export type AiChatMessageRow = { id: string; session_id: string; user_id: string; role: "user" | "assistant"; content: string; links: Json; page_path: string | null; model: string | null; created_at: string };
+export type AiGuideQuotaRow = { user_minute_used: number; user_minute_limit: number; user_day_used: number; user_day_limit: number; global_minute_used: number; global_minute_limit: number; global_day_used: number; global_day_limit: number; reset_at: string };
+export type AiGuideConsumeQuotaRow = { allowed: boolean; reason: string; retry_after_seconds: number; user_minute_remaining: number; user_day_remaining: number; user_day_limit: number; global_day_remaining: number; reset_at: string };
 
 export type ProfileRow = { id: string; full_name: string; email: string; phone: string | null; avatar_path: string | null; is_active: boolean; onboarding_required: boolean; created_at: string; updated_at: string };
 export type ProjectRow = {
@@ -260,6 +264,8 @@ export type Database = {
       notification_outbox: Table<NotificationOutboxRow, never>;
       notifications: Table<NotificationRow, never>;
       notification_read_events: Table<NotificationReadEventRow, never>;
+      ai_chat_sessions: Table<AiChatSessionRow, { id?: string; user_id: string; title?: string }, { title?: string; updated_at?: string }>;
+      ai_chat_messages: Table<AiChatMessageRow, { id?: string; session_id: string; user_id: string; role: "user" | "assistant"; content: string; links?: Json; page_path?: string | null; model?: string | null }, never>;
       audit_logs: Table<{ id: number; actor_id: string | null; table_name: string; record_id: string | null; action: string; old_data: Json | null; new_data: Json | null; created_at: string }, never>;
     };
     Views: Record<string, never>;
@@ -467,6 +473,8 @@ export type Database = {
       mark_notification_read: { Args: { p_notification_id: string }; Returns: boolean };
       mark_all_notifications_read: { Args: Record<string, never>; Returns: number };
       mark_all_notifications_unread: { Args: Record<string, never>; Returns: number };
+      get_ai_guide_quota: { Args: { p_user_per_minute?: number; p_user_per_day?: number; p_global_per_minute?: number; p_global_per_day?: number }; Returns: AiGuideQuotaRow[] };
+      consume_ai_guide_quota: { Args: { p_cooldown_seconds?: number; p_user_per_minute?: number; p_user_per_day?: number; p_global_per_minute?: number; p_global_per_day?: number }; Returns: AiGuideConsumeQuotaRow[] };
     };
     Enums: { app_role: AppRole; project_status: ProjectStatus; project_document_category: ProjectDocumentCategory; assignment_role: AssignmentRole; assignment_status: AssignmentStatus; warehouse_status: WarehouseStatus; site_status: "active" | "inactive"; inventory_location_type: "warehouse" | "project_site"; material_kind: MaterialKind; uom_dimension: UnitRow["dimension"]; inventory_transaction_type: InventoryTransactionType; material_request_status: MaterialRequestStatus; transfer_status: InventoryTransferRow["status"]; transfer_phase: "dispatch" | "receipt"; asset_kind: AssetKind; asset_ownership_type: AssetOwnershipType; asset_status: AssetStatus; asset_location_kind: AssetLocationKind; asset_event_type: AssetEventType; employee_status: EmployeeStatus; workforce_assignment_status: WorkforceAssignmentStatus; labor_rate_type: LaborRateType; employee_event_type: EmployeeEventType; supplier_status: SupplierStatus; material_availability_status: MaterialAvailabilityStatus; supplier_event_type: SupplierEventType; daily_report_status: DailyReportStatus; daily_report_event_type: DailyReportEventType; qr_entity_type: QrEntityType; qr_status: QrStatus; qr_event_type: QrEventRow["event_type"]; notification_priority: NotificationPriority; notification_outbox_status: NotificationOutboxStatus };
     CompositeTypes: Record<string, never>;
