@@ -145,8 +145,12 @@ export async function POST(request: Request) {
   const historyForModel: GeminiTurn[] = [...priorTurns, { role: "user", text: parsedBody.message }];
   const apiKey = getGeminiApiKey();
   const encoder = new TextEncoder();
+  const streamAbortController = new AbortController();
 
   const stream = new ReadableStream<Uint8Array>({
+    cancel() {
+      streamAbortController.abort();
+    },
     async start(controller) {
       const send = (event: string, payload: unknown) => {
         try {
@@ -169,7 +173,7 @@ export async function POST(request: Request) {
       const streamTextSmoothly = async (text: string) => {
         const chunks = text.match(/\S+\s*|\n+/g) ?? [text];
         for (let i = 0; i < chunks.length; i += 3) {
-          if (request.signal.aborted) break;
+          if (streamAbortController.signal.aborted) break;
           const piece = chunks.slice(i, i + 3).join("");
           fullText += piece;
           send("chunk", { text: piece });
@@ -197,7 +201,7 @@ export async function POST(request: Request) {
             query: parsedBody.message,
             roles: user.roles,
             notice:
-              "*(Nognog AI Guide is showing the built-in manual because `GEMINI_API_KEY` is not set on this server yet.)*",
+              "*Nognog AI Guide is showing the built-in manual because `GEMINI_API_KEY` is not set on this server yet.*",
           });
           await streamTextSmoothly(fallback.content);
           verifiedLinks = fallback.links;
@@ -206,7 +210,7 @@ export async function POST(request: Request) {
             apiKey,
             systemPrompt,
             history: historyForModel,
-            signal: request.signal,
+            signal: streamAbortController.signal,
           })) {
             usedModel = piece.model;
             fullText += piece.delta;
@@ -217,7 +221,7 @@ export async function POST(request: Request) {
             const fallback = buildFallbackGuideReply({
               query: parsedBody.message,
               roles: user.roles,
-              notice: "*(Gemini returned an empty response, so here is the matching Nognog manual guide.)*",
+              notice: "*Gemini returned an empty response, so here is the matching Nognog manual guide.*",
             });
             await streamTextSmoothly(fallback.content);
             verifiedLinks = fallback.links;
@@ -226,14 +230,18 @@ export async function POST(request: Request) {
           }
         }
       } catch (error) {
-        if (request.signal.aborted) {
+        if (streamAbortController.signal.aborted) {
           controller.close();
           return;
         }
+        console.error("[ai-guide] Falling back to manual guide:", error);
         const isUpstreamBusy = error instanceof GeminiApiError && (error.status === 429 || error.status === 503);
+        const isAuthError = error instanceof GeminiApiError && (error.status === 400 || error.status === 401 || error.status === 403);
         const notice = isUpstreamBusy
-          ? "*(Gemini's free-tier quota is busy right now — here is the matching Nognog manual guide while it cools down.)*"
-          : "*(Could not reach Gemini right now — here is the matching Nognog manual guide instead.)*";
+          ? "*Gemini's free-tier quota is busy right now — here is the matching Nognog manual guide while it cools down.*"
+          : isAuthError
+            ? `*Gemini rejected the API key or model configuration (HTTP ${error.status}) — please verify \`GEMINI_API_KEY\` in Vercel and make sure it has no HTTP-referrer restriction. Showing the matching Nognog manual guide meanwhile.*`
+            : "*Could not reach Gemini right now — here is the matching Nognog manual guide instead.*";
         if (!fullText.trim()) {
           const fallback = buildFallbackGuideReply({
             query: parsedBody.message,

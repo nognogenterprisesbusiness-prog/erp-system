@@ -27,9 +27,14 @@ export function getGeminiApiKey(): string | null {
 
 export function getGeminiModelCandidates(): string[] {
   const configured = process.env.GEMINI_MODEL?.trim();
-  const candidates = [configured, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"].filter(
-    (m): m is string => Boolean(m && /^[a-z0-9._-]+$/i.test(m))
-  );
+  const candidates = [
+    configured,
+    "gemini-flash-latest",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-2.0-flash",
+  ].filter((m): m is string => Boolean(m && /^[a-z0-9._-]+$/i.test(m)));
   return [...new Set(candidates)];
 }
 
@@ -62,6 +67,42 @@ export function parseGeminiSseLine(line: string): string | null {
   }
 }
 
+let cachedDiscoveredModels: { expiresAt: number; models: string[] } | null = null;
+
+async function discoverAvailableFlashModels(apiKey: string): Promise<string[]> {
+  if (cachedDiscoveredModels && cachedDiscoveredModels.expiresAt > Date.now()) {
+    return cachedDiscoveredModels.models;
+  }
+
+  try {
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100", {
+      method: "GET",
+      headers: { "x-goog-api-key": apiKey },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) return [];
+    const data = (await response.json()) as {
+      models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+    };
+    const models = (data.models ?? [])
+      .filter(
+        (m) =>
+          typeof m.name === "string" &&
+          Array.isArray(m.supportedGenerationMethods) &&
+          m.supportedGenerationMethods.includes("generateContent") &&
+          /flash/i.test(m.name) &&
+          !/image|audio|tts|vision|robotics|computer-use|exp/i.test(m.name)
+      )
+      .map((m) => m.name!.replace(/^models\//, ""))
+      .slice(0, 6);
+
+    cachedDiscoveredModels = { expiresAt: Date.now() + 30 * 60 * 1000, models };
+    return models;
+  } catch {
+    return [];
+  }
+}
+
 async function openGeminiStream(params: {
   apiKey: string;
   model: string;
@@ -70,54 +111,49 @@ async function openGeminiStream(params: {
   signal?: AbortSignal;
 }): Promise<Response> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(params.model)}:streamGenerateContent?alt=sse`;
-  const timeoutController = new AbortController();
-  const timer = setTimeout(() => timeoutController.abort(), 30_000);
-  const combinedSignal = params.signal ? AbortSignal.any([params.signal, timeoutController.signal]) : timeoutController.signal;
+  const timeoutSignal = AbortSignal.timeout(30_000);
+  const combinedSignal = params.signal ? AbortSignal.any([params.signal, timeoutSignal]) : timeoutSignal;
 
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": params.apiKey,
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": params.apiKey,
+    },
+    body: JSON.stringify({
+      systemInstruction: {
+        parts: [{ text: params.systemPrompt }],
       },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: params.systemPrompt }],
-        },
-        contents: params.history.map((turn) => ({
-          role: turn.role,
-          parts: [{ text: turn.text }],
-        })),
-        generationConfig: {
-          temperature: 0.25,
-          maxOutputTokens: 900,
-          topP: 0.9,
-        },
-      }),
-      signal: combinedSignal,
-    });
+      contents: params.history.map((turn) => ({
+        role: turn.role,
+        parts: [{ text: turn.text }],
+      })),
+      generationConfig: {
+        temperature: 0.25,
+        maxOutputTokens: 2048,
+        topP: 0.9,
+      },
+    }),
+    signal: combinedSignal,
+  });
 
-    if (!response.ok) {
-      let detail = `Gemini returned HTTP ${response.status}`;
-      try {
-        const errJson = (await response.json()) as { error?: { message?: string } };
-        if (errJson?.error?.message) detail = errJson.error.message;
-      } catch {
-        // Ignore JSON parse error on error bodies.
-      }
-      const retryable = response.status === 429 || response.status === 503 || response.status === 500 || response.status === 404;
-      throw new GeminiApiError(detail, response.status, retryable);
+  if (!response.ok) {
+    let detail = `Gemini returned HTTP ${response.status}`;
+    try {
+      const errJson = (await response.json()) as { error?: { message?: string } };
+      if (errJson?.error?.message) detail = errJson.error.message;
+    } catch {
+      // Ignore JSON parse error on error bodies.
     }
-
-    if (!response.body) {
-      throw new GeminiApiError("Gemini returned an empty stream.", 502, true);
-    }
-
-    return response;
-  } finally {
-    clearTimeout(timer);
+    const retryable = response.status === 429 || response.status === 503 || response.status === 500 || response.status === 404;
+    throw new GeminiApiError(detail, response.status, retryable);
   }
+
+  if (!response.body) {
+    throw new GeminiApiError("Gemini returned an empty stream.", 502, true);
+  }
+
+  return response;
 }
 
 export async function* streamGeminiGuide(params: {
@@ -126,10 +162,17 @@ export async function* streamGeminiGuide(params: {
   history: readonly GeminiTurn[];
   signal?: AbortSignal;
 }): AsyncGenerator<GeminiStreamChunk> {
-  const models = getGeminiModelCandidates();
+  const initialModels = getGeminiModelCandidates();
+  const tried = new Set<string>();
+  const queue = [...initialModels];
+  let discoveredTried = false;
   let lastError: unknown = null;
 
-  for (const model of models) {
+  while (queue.length > 0) {
+    const model = queue.shift()!;
+    if (tried.has(model)) continue;
+    tried.add(model);
+
     let response: Response;
     try {
       response = await openGeminiStream({
@@ -142,7 +185,17 @@ export async function* streamGeminiGuide(params: {
     } catch (error) {
       lastError = error;
       if (params.signal?.aborted) throw error;
-      if (error instanceof GeminiApiError && error.retryable) continue;
+      console.error(`[ai-guide] Gemini model "${model}" failed:`, error instanceof Error ? error.message : error);
+      if (error instanceof GeminiApiError && error.retryable) {
+        if (queue.length === 0 && !discoveredTried) {
+          discoveredTried = true;
+          const discovered = await discoverAvailableFlashModels(params.apiKey);
+          for (const d of discovered) {
+            if (!tried.has(d)) queue.push(d);
+          }
+        }
+        continue;
+      }
       throw error;
     }
 
@@ -174,6 +227,7 @@ export async function* streamGeminiGuide(params: {
         }
       }
       if (yieldedAny) return;
+      console.error(`[ai-guide] Gemini model "${model}" closed stream with no visible text.`);
     } finally {
       reader.releaseLock();
     }
