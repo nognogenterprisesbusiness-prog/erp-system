@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { RoleStagingLoginCard } from "@/components/training/staging-login-cards";
 import { CourseProgress, LessonDoneBadge } from "@/components/training/training-progress";
 import { getRoleLessons, getTrainingRole, trainingRoles } from "@/lib/training/courses";
 
@@ -31,6 +32,8 @@ export default async function RoleCoursePage({ params }: { params: Promise<{ rol
       </div>
       <div className="rounded-2xl border border-slate-200 bg-white p-4"><CourseProgress lessonKeys={lessons.map((lesson) => `${role.id}/${lesson.slug}`)} /></div>
     </header>
+
+    <RoleStagingLoginCard roleId={role.id} />
 
     <ol className="mt-8 space-y-4">
       {lessons.map((lesson, index) => <li key={lesson.slug}>

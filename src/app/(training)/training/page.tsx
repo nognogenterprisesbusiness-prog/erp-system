@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight01Icon, Building03Icon, ConstructionIcon, BlueprintIcon, Money03Icon, PlayCircleIcon, TruckIcon, UserGroupIcon, WarehouseIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { StagingLoginsSection } from "@/components/training/staging-login-cards";
 import { getRoleLessons, trainingCompleteCourseDriveId, trainingDriveFolder, trainingRoles, drivePreviewUrl, type TrainingRoleId } from "@/lib/training/courses";
 
 const roleIcons: Record<TrainingRoleId, typeof Building03Icon> = {
@@ -36,6 +37,8 @@ export default function TrainingHomePage() {
         })}
       </ul>
     </section>
+
+    <StagingLoginsSection />
 
     <section aria-labelledby="all-title" className="mt-12 grid gap-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 lg:grid-cols-[1.4fr_1fr] lg:items-center">
       <div className="aspect-video overflow-hidden rounded-xl bg-slate-900">
