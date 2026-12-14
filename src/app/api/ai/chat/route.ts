@@ -237,11 +237,15 @@ export async function POST(request: Request) {
         console.error("[ai-guide] Falling back to manual guide:", error);
         const isUpstreamBusy = error instanceof GeminiApiError && (error.status === 429 || error.status === 503);
         const isAuthError = error instanceof GeminiApiError && (error.status === 400 || error.status === 401 || error.status === 403);
+        const safeDiagnostic =
+          user.roles.includes("admin") && error instanceof Error
+            ? ` [Admin diagnostic: ${error instanceof GeminiApiError ? `HTTP ${error.status} — ` : `${error.name}: `}${error.message.replace(/AIza[0-9A-Za-z_-]{10,}/g, "[redacted]").slice(0, 180)}]`
+            : "";
         const notice = isUpstreamBusy
-          ? "*Gemini's free-tier quota is busy right now — here is the matching Nognog manual guide while it cools down.*"
+          ? `*Gemini's free-tier quota is busy right now — here is the matching Nognog manual guide while it cools down.${safeDiagnostic}*`
           : isAuthError
-            ? `*Gemini rejected the API key or model configuration (HTTP ${error.status}) — please verify \`GEMINI_API_KEY\` in Vercel and make sure it has no HTTP-referrer restriction. Showing the matching Nognog manual guide meanwhile.*`
-            : "*Could not reach Gemini right now — here is the matching Nognog manual guide instead.*";
+            ? `*Gemini rejected the API key or model configuration (HTTP ${error.status}) — please verify \`GEMINI_API_KEY\` in Vercel and make sure it has no HTTP-referrer restriction. Showing the matching Nognog manual guide meanwhile.${safeDiagnostic}*`
+            : `*Could not reach Gemini right now — here is the matching Nognog manual guide instead.${safeDiagnostic}*`;
         if (!fullText.trim()) {
           const fallback = buildFallbackGuideReply({
             query: parsedBody.message,

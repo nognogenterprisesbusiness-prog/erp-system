@@ -21,8 +21,30 @@ export class GeminiApiError extends Error {
 }
 
 export function getGeminiApiKey(): string | null {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  return key && key.length > 0 ? key : null;
+  const raw = process.env.GEMINI_API_KEY;
+  if (!raw) return null;
+  const cleaned = raw.trim().replace(/^["'`]+|["'`]+$/g, "").replace(/[\r\n\t]+/g, "").trim();
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+/**
+ * Normalizes conversation turns so Gemini always receives valid alternating user/model turns
+ * starting with a user turn.
+ */
+export function normalizeGeminiHistory(turns: readonly GeminiTurn[]): GeminiTurn[] {
+  const normalized: GeminiTurn[] = [];
+  for (const turn of turns) {
+    const text = turn.text.trim();
+    if (!text) continue;
+    if (normalized.length === 0 && turn.role !== "user") continue;
+    const prev = normalized.at(-1);
+    if (prev && prev.role === turn.role) {
+      prev.text = `${prev.text}\n\n${text}`;
+    } else {
+      normalized.push({ role: turn.role, text });
+    }
+  }
+  return normalized;
 }
 
 export function getGeminiModelCandidates(): string[] {
@@ -114,6 +136,7 @@ async function openGeminiStream(params: {
   const timeoutSignal = AbortSignal.timeout(30_000);
   const combinedSignal = params.signal ? AbortSignal.any([params.signal, timeoutSignal]) : timeoutSignal;
 
+  const contents = normalizeGeminiHistory(params.history);
   const response = await fetch(url, {
     method: "POST",
     headers: {
@@ -124,7 +147,7 @@ async function openGeminiStream(params: {
       systemInstruction: {
         parts: [{ text: params.systemPrompt }],
       },
-      contents: params.history.map((turn) => ({
+      contents: contents.map((turn) => ({
         role: turn.role,
         parts: [{ text: turn.text }],
       })),
